@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    /* --- Configuración de Archivos --- */
+    "rootDir": "./src",
+    "outDir": "./dist",
+
+    /* --- Configuración del Entorno (Node.js) --- */
+    "target": "ES2020",        /* Versión segura para Node 14+ */
+    "module": "commonjs",      /* Estándar para librerías de Node/Express */
+    "moduleResolution": "node",
+    
+    /* --- Tipos (CRÍTICO: Esto arregla el error de 'types: []') --- */
+    "types": ["node"],         /* Carga los tipos de Node.js */
+    
+    /* --- Generación de librerías (.d.ts) --- */
+    "declaration": true,       /* Necesario para que otros usen tu paquete */
+    "declarationMap": true,    /* Ayuda a depurar */
+    "sourceMap": true,
+
+    /* --- Estrictez (Muy bien configurado, lo dejamos alto) --- */
+    "strict": true,
+    "noImplicitAny": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,      /* Ahorra tiempo de compilación */
+
+    /* --- Interoperabilidad --- */
+    "esModuleInterop": true,   /* Permite importar módulos CommonJS fácilmente */
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "tests"]
+}

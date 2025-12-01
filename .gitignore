@@ -1,0 +1,19 @@
+# --- Dependencias ---
+node_modules/
+npm-debug.log
+
+# --- Build TypeScript ---
+dist/
+lib/
+build/
+
+# --- Base de Datos ---
+*.db
+*.sqlite
+*.sqlite3
+*-journal
+
+# --- Configuración y Secretos ---
+.env
+.DS_Store
+.vscode/
