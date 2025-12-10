@@ -1,24 +1,32 @@
+// src/storage/interfaces.ts
+
 export interface LogEntry {
-  id: string;               // UUID v4
-  timestamp: Date;          // ISO 8601
+  id: string;             // UUID v4
+  timestamp: Date;        // ISO 8601
   
+  // Nivel y Mensaje (Vital para Logs Manuales)
+  level: 'info' | 'warn' | 'error' | 'debug' | 'http'; 
+  message?: string;       
+
   // Request Info
-  method: string;           // GET, POST, etc.
-  path: string;             // /api/users
-  full_url: string;         // https://api.com/users?id=1
+  method: string;         // GET, POST, MANUAL, etc.
+  path: string;           // /api/users
+  full_url: string;       // https://api.com/users?id=1
+  
   query_params?: Record<string, any>;
   request_headers?: Record<string, any>;
   request_body?: any;       
-  client_ip?: string;
-  user_agent?: string;
+  client_ip?: string | null; // Aceptamos null para compatibilidad DB
+  user_agent?: string | null;
 
   status_code: number;      
+  latency_ms: number;      
+  
   response_headers?: Record<string, any>;
   response_body?: any;      
   response_size_bytes?: number;
-  latency_ms: number;      
   
-  error_message?: string;
+  error_message?: string | null;
   stack_trace?: string;
 }
 
@@ -30,6 +38,7 @@ export interface LogFilter {
   date_to?: Date;
   min_latency?: number;
   has_error?: boolean;
+  level?: string; // <--- ESTO SOLUCIONA TU ERROR EN PostgresStorage
 }
 
 export interface PaginatedResult<T> {
@@ -66,34 +75,4 @@ export interface ILogStorage {
   getMetrics(timeRangeMinutes?: number): Promise<DashboardMetrics>;
   
   cleanup(retentionHours: number): Promise<number>;
-
-  
-}
-
-export interface LogEntry {
-  id: string;
-  timestamp: Date;
-  
-  level: 'info' | 'warn' | 'error' | 'debug' | 'http'; 
-  message?: string;       
-
-  method: string;
-  path: string;
-  full_url: string;
-  
-  query_params?: Record<string, any>;
-  request_headers?: Record<string, any>;
-  request_body?: any;
-  client_ip?: string;
-  user_agent?: string;
-
-  status_code: number; 
-  latency_ms: number;  
-
-  response_headers?: Record<string, any>;
-  response_body?: any;
-  response_size_bytes?: number;
-  
-  error_message?: string;
-  stack_trace?: string;
 }

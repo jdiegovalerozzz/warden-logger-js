@@ -9,7 +9,13 @@ import {
 
 export class PostgresStorage implements ILogStorage {
   private pool: Pool;
-  private tableName = 'warden_requests'; 
+  private tableName = 'warden_requests';
+
+  // --- BATCHING CONFIG ---
+  private buffer: LogEntry[] = [];
+  private readonly BATCH_SIZE = 50;
+  private readonly FLUSH_INTERVAL = 2000;
+  private flushTimer: NodeJS.Timeout | null = null;
 
   constructor(config: { connection_string?: string; host?: string; user?: string; password?: string; database?: string; port?: number }) {
     if (config.connection_string) {
@@ -53,55 +59,94 @@ export class PostgresStorage implements ILogStorage {
         );
       `);
 
+      // Indexes
       await client.query(`CREATE INDEX IF NOT EXISTS idx_warden_time ON ${this.tableName} (timestamp DESC);`);
       await client.query(`CREATE INDEX IF NOT EXISTS idx_warden_method ON ${this.tableName} (method);`);
       await client.query(`CREATE INDEX IF NOT EXISTS idx_warden_status ON ${this.tableName} (status_code);`);
+      await client.query(`CREATE INDEX IF NOT EXISTS idx_warden_level ON ${this.tableName} (level);`);
       
       client.release();
+      this.startBatchTimer();
     } catch (err) {
-      console.error('❌ [Warden] Postgres Connection Failed:', err);
+      console.error('[Warden] Postgres Connection Failed:', err);
     }
   }
 
+  private startBatchTimer() {
+    this.flushTimer = setInterval(() => {
+      if (this.buffer.length > 0) this.flush();
+    }, this.FLUSH_INTERVAL);
+  }
+
   async disconnect(): Promise<void> {
+    if (this.flushTimer) clearInterval(this.flushTimer);
+    await this.flush();
     await this.pool.end();
   }
 
+  // --- WRITE (BATCHING) ---
+
   async saveLog(entry: LogEntry): Promise<void> {
-    const query = `
-      INSERT INTO ${this.tableName} (
-        id, timestamp, level, message, method, path, full_url, status_code, latency_ms,
-        client_ip, user_agent, request_headers, request_query, request_body,
-        response_headers, response_body, error_message
-      ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, 
-        $10, $11, $12, $13, $14, 
-        $15, $16, $17
-      )
-    `;
-
-    const values = [
-      entry.id,
-      entry.timestamp, 
-      entry.level || 'http',
-      entry.message || null,
-      entry.method,
-      entry.path,
-      entry.full_url || '',
-      entry.status_code || 0,
-      entry.latency_ms || 0,
-      entry.client_ip || null,
-      entry.user_agent || null,
-      entry.request_headers || {}, 
-      entry.query_params || {},
-      entry.request_body || {},
-      entry.response_headers || {},
-      entry.response_body || {},
-      entry.error_message || null
-    ];
-
-    this.pool.query(query, values).catch(err => console.error('[Warden] PG Save Error:', err));
+    this.buffer.push(entry);
+    if (this.buffer.length >= this.BATCH_SIZE) {
+      await this.flush();
+    }
   }
+
+  private async flush(): Promise<void> {
+    if (this.buffer.length === 0) return;
+
+    const chunk = [...this.buffer];
+    this.buffer = [];
+    const client = await this.pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      const queryText = `
+        INSERT INTO ${this.tableName} (
+          id, timestamp, level, message, method, path, full_url, status_code, latency_ms,
+          client_ip, user_agent, request_headers, request_query, request_body,
+          response_headers, response_body, error_message
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, 
+          $10, $11, $12, $13, $14, 
+          $15, $16, $17
+        )
+      `;
+
+      for (const entry of chunk) {
+        await client.query(queryText, [
+          entry.id,
+          entry.timestamp,
+          entry.level || 'http',
+          entry.message || null,
+          entry.method,
+          entry.path,
+          entry.full_url || '',
+          entry.status_code || 0,
+          entry.latency_ms || 0,
+          entry.client_ip || null,
+          entry.user_agent || null,
+          entry.request_headers || {}, 
+          entry.query_params || {},
+          entry.request_body || {},
+          entry.response_headers || {},
+          entry.response_body || {},
+          entry.error_message || null
+        ]);
+      }
+
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('[Warden] PG Batch Error:', err);
+    } finally {
+      client.release();
+    }
+  }
+
+  // --- READ ---
 
   async getLogs(filter: LogFilter, limit: number = 50, cursor?: string): Promise<PaginatedResult<LogEntry>> {
     let query = `SELECT * FROM ${this.tableName} WHERE 1=1`;
@@ -109,11 +154,13 @@ export class PostgresStorage implements ILogStorage {
     let paramIndex = 1;
 
     if (filter.method && filter.method.length > 0) {
-      query += ` AND method = ANY($${paramIndex++})`; 
+      query += ` AND method = ANY($${paramIndex++})`;
       params.push(filter.method);
     }
     if (filter.has_error) {
       query += ` AND status_code >= 400`;
+    }
+    if (filter.level) {
     }
 
     const offset = cursor ? parseInt(Buffer.from(cursor, 'base64').toString('ascii')) : 0;
@@ -125,45 +172,50 @@ export class PostgresStorage implements ILogStorage {
     
     const data = res.rows.map(row => ({
       ...row,
-      // Mapeamos snake_case de la DB a camelCase de la interfaz si fuera necesario,
-      // pero aquí coinciden mayormente. Solo aseguramos tipos.
-      query_params: row.request_query 
+      query_params: row.request_query // Mapping
     }));
 
     const hasMore = res.rows.length === limit;
     const nextCursor = hasMore ? Buffer.from((offset + limit).toString()).toString('base64') : undefined;
 
     return {
-      data: data as any, 
+      data: data as any,
       pagination: {
         has_more: hasMore,
         next_cursor: nextCursor,
-        total_count: 0 // Calcular count(*) real es lento en PG grande, lo omitimos por ahora
+        total_count: 0 
       }
     };
   }
 
   async getMetrics(timeRangeMinutes: number = 60): Promise<DashboardMetrics> {
-    const cutoff = new Date(Date.now() - timeRangeMinutes * 60 * 1000);
+    const cutoffGeneral = new Date(Date.now() - timeRangeMinutes * 60 * 1000);
+    const cutoff1min = new Date(Date.now() - 60 * 1000);
     
-    const query = `
+    const qGeneral = `
       SELECT 
-        COUNT(*) as total_requests,
-        COALESCE(AVG(latency_ms), 0) as average_latency,
-        SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END) as error_count
-      FROM ${this.tableName}
-      WHERE timestamp > $1
+        COUNT(*) as total,
+        COALESCE(AVG(latency_ms), 0) as latency,
+        SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END) as errors
+      FROM ${this.tableName} WHERE timestamp > $1
     `;
+    
+    const qRpm = `SELECT COUNT(*) as rpm FROM ${this.tableName} WHERE timestamp > $1`;
 
-    const res = await this.pool.query(query, [cutoff]);
-    const row = res.rows[0];
-    const total = parseInt(row.total_requests);
+    const [resGen, resRpm] = await Promise.all([
+      this.pool.query(qGeneral, [cutoffGeneral]),
+      this.pool.query(qRpm, [cutoff1min])
+    ]);
+
+    const row = resGen.rows[0];
+    const total = parseInt(row.total);
+    const rpm = parseInt(resRpm.rows[0].rpm);
 
     return {
       total_requests: total,
-      average_latency: Math.round(row.average_latency),
-      error_rate: total > 0 ? (parseInt(row.error_count) / total) * 100 : 0,
-      requests_per_minute: Math.round(total / timeRangeMinutes),
+      average_latency: Math.round(row.latency),
+      error_rate: total > 0 ? (parseInt(row.errors) / total) * 100 : 0,
+      requests_per_minute: rpm, 
       method_distribution: {}, 
       status_distribution: {}
     };

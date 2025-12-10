@@ -7,7 +7,9 @@
   },
   "capture": { 
     "capture_body": true 
-    , "exclude_paths": ["/health"]
+    , "exclude_paths": [
+      "/.well-known"
+    ]
   },
   "monitoring": {
     "enabled": true,

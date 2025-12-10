@@ -12,6 +12,9 @@ build/
 *.sqlite
 *.sqlite3
 *-journal
+logs/
+*.db-wal
+*.db-shm
 
 # --- Configuración y Secretos ---
 .env
