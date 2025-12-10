@@ -1,0 +1,21 @@
+{
+  "storage": {
+    "strategy": "sqlite",
+    "config": { 
+        "db_path": "./logs/prod-logs.db" 
+    }
+  },
+  "capture": { 
+    "capture_body": true 
+    , "exclude_paths": ["/health"]
+  },
+  "monitoring": {
+    "enabled": true,
+    "auth": {
+      "enabled": true,
+      "username": "admin",
+      "password": "secret_password_123"
+    }
+  }
+}
+

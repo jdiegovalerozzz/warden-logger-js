@@ -1,4 +1,3 @@
-// src/storage/MemoryStorage.ts
 import { 
   ILogStorage, 
   LogEntry, 
@@ -12,12 +11,10 @@ export class MemoryStorage implements ILogStorage {
   private maxRecords: number;
 
   constructor(config: { max_records?: number } = {}) {
-    // Por defecto guardamos 5000 registros en RAM (RF-04.1)
     this.maxRecords = config.max_records || 5000;
   }
 
   async connect(): Promise<void> {
-    // En memoria no hay conexión real, pero cumplimos la interfaz
     console.log(`[Warden] Memory Storage initialized (Max: ${this.maxRecords})`);
   }
 
@@ -26,14 +23,13 @@ export class MemoryStorage implements ILogStorage {
   }
 
   async saveLog(entry: LogEntry): Promise<void> {
-    // Agregamos al principio para que los más recientes estén primero
 
-    console.log(`📝 [Warden Log] ${entry.method} ${entry.path} -> ${entry.status_code} (${entry.latency_ms}ms)`);
+    console.log(`[Warden Log] ${entry.method} ${entry.path} -> ${entry.status_code} (${entry.latency_ms}ms)`);
     this.logs.unshift(entry);
 
-    // Mantenemos el límite del buffer (FIFO)
+    // (FIFO) 
     if (this.logs.length > this.maxRecords) {
-      this.logs.pop(); // Eliminar el más antiguo
+      this.logs.pop(); 
     }
   }
 
@@ -78,7 +74,6 @@ export class MemoryStorage implements ILogStorage {
     const now = new Date();
     const rangeStart = new Date(now.getTime() - timeRangeMinutes * 60 * 1000);
     
-    // Filtramos solo los recientes para las métricas
     const recentLogs = this.logs.filter(l => l.timestamp >= rangeStart);
 
     const total = recentLogs.length;
@@ -93,7 +88,6 @@ export class MemoryStorage implements ILogStorage {
       };
     }
 
-    // Cálculos manuales (Agregaciones)
     let totalLatency = 0;
     let errorCount = 0;
     const statusDist: Record<string, number> = {};
@@ -102,14 +96,11 @@ export class MemoryStorage implements ILogStorage {
     for (const log of recentLogs) {
       totalLatency += log.latency_ms;
       
-      // Status Count
       const statusKey = log.status_code.toString();
       statusDist[statusKey] = (statusDist[statusKey] || 0) + 1;
       
-      // Method Count
       methodDist[log.method] = (methodDist[log.method] || 0) + 1;
 
-      // Error Count
       if (log.status_code >= 400) errorCount++;
     }
 
