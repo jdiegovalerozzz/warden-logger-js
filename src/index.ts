@@ -64,6 +64,7 @@ export class Warden {
       stack: errorObj?.stack 
     });
   }
+  public debug(message: string, metadata?: any) { this.log('debug', message, metadata); }
 }
 
 export default Warden;

@@ -1,18 +1,38 @@
 import { Request, Response } from 'express';
-import { ILogStorage } from '../storage/interfaces';
+import { ILogStorage, DashboardMetrics } from '../storage/interfaces';
 
 export class MonitoringController {
   private storage: ILogStorage;
+  
+  private cachedMetrics: DashboardMetrics | null = null;
+  private lastCacheTime: number = 0;
+  private readonly CACHE_DURATION_MS = 30 * 1000; // 30 secs (Default)
 
   constructor(storage: ILogStorage) {
     this.storage = storage;
   }
 
+  // Logic to get metrics WITH CACHE
   public getMetrics = async (req: Request, res: Response) => {
     try {
-      // Default: last hour (60 mins)
+      const now = Date.now();
+
+      if (this.cachedMetrics && (now - this.lastCacheTime < this.CACHE_DURATION_MS)) {
+        res.setHeader('X-Warden-Cache', 'HIT');
+        return res.json(this.cachedMetrics);
+      }
+
+      // If expired, recalculate (May take a while)
+      // Default: last 1 hour (60 mins)
       const metrics = await this.storage.getMetrics(60);
+      
+      // Cache the result
+      this.cachedMetrics = metrics;
+      this.lastCacheTime = now;
+
+      res.setHeader('X-Warden-Cache', 'MISS');
       res.json(metrics);
+
     } catch (error) {
       console.error('[Warden] Error fetching metrics:', error);
       res.status(500).json({ error: 'Failed to fetch metrics' });
