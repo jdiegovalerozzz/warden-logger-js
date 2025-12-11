@@ -124,7 +124,7 @@ export const getDashboardHtml = () => `
                                     </span>
                                 </td>
                                 <td class="p-3 text-slate-500 font-mono text-xs">
-                                    <span v-if="log.latency_ms > 0">{{ log.latency_ms }}ms</span>
+                                    <span v-if="log.latency_ms !== undefined && log.latency_ms !== null">{{ log.latency_ms }}ms</span>
                                     <span v-else class="text-slate-300">-</span>
                                 </td>
                                 <td class="p-3 text-slate-400 text-xs whitespace-nowrap">{{ new Date(log.timestamp).toLocaleTimeString() }}</td>
