@@ -1,8 +1,17 @@
 {
-  "name": "mi-logger-pro",
+  "name": "warden-logger",
   "version": "1.0.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "files": [                       
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CONFIGURATION.md",
+    "ARCHITECTURE.md",
+    "API.md",
+    "INSTALLATION.md"
+  ],
   "dependencies": {
     "@fastify/express": "^4.0.2",
     "better-sqlite3": "^12.5.0",
