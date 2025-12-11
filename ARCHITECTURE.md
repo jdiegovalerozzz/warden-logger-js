@@ -109,7 +109,3 @@ Indexes are created for `timestamp`, `method` and `status_code` to make dashboar
 
 ---
 
-If you want, I can:
-
-- Add a sequence diagram or PlantUML file for the capture/flush flow.
-- Produce a small README or code comments that map each component to its implementation file in `src/`.
