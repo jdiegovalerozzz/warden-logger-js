@@ -21,7 +21,7 @@ export const getDashboardHtml = () => `
             <div class="container mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
                 <div class="flex flex-col items-center md:items-start">
                     <h1 class="text-xl font-bold flex items-center gap-2">
-                        Warden <span class="text-xs bg-indigo-600 px-2 py-0.5 rounded text-white tracking-wider">PRO</span>
+                        Warden <span class="text-xs bg-indigo-600 px-2 py-0.5 rounded text-white tracking-wider">LOGS</span>
                     </h1>
                     <span v-if="lastUpdated" class="text-[10px] text-slate-400 font-mono mt-1">
                         Updated: {{ lastUpdated }}
