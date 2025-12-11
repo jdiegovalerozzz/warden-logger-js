@@ -10,6 +10,9 @@ const WardenSchema = z.object({
         .enum(["memory", "sqlite", "postgres", "postgresql"])
         .default("memory"),
       config: z.record(z.string(), z.any()).optional(),
+      
+      retention_hours: z.number().default(24),       
+      cleanup_interval_minutes: z.number().default(60) 
     })
     .optional(),
 

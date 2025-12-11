@@ -23,6 +23,20 @@ export class Warden {
       finalConfig.storage?.config
     );
     this.storage.connect();
+
+    const retention = finalConfig.storage?.retention_hours ?? 24;
+    const intervalMinutes = finalConfig.storage?.cleanup_interval_minutes ?? 60;
+
+    if (retention > 0 && intervalMinutes > 0) {
+      const intervalMs = intervalMinutes * 60 * 1000;
+      
+      // console.log(`[Warden] Auto-cleanup enabled. Keeping last ${retention}h.`);
+
+      setInterval(() => {
+        this.storage.cleanup(retention)
+          .catch(err => console.error('[Warden] Auto-cleanup failed:', err));
+      }, intervalMs);
+    }
   }
 
   // --- EXPRESS ---
@@ -36,7 +50,7 @@ export class Warden {
     return createMonitoringRouter(this.storage, currentConfig.monitoring);
   }
 
-  // --- FASTIFY  ---
+  // --- FASTIFY ---
   public registerFastify(fastifyInstance: any) {
     const config = this.configManager.get();
     

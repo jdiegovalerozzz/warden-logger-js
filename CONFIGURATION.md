@@ -119,15 +119,17 @@ Complete example combining SQLite storage, capture rules and dashboard config:
 ```json
 {
   "storage": {
-    "strategy": "sqlite",
+    "strategy": "postgres",
+    "retention_hours": 48,
+    "cleanup_interval_minutes": 60,
     "config": {
-      "db_path": "./logs/prod.db"
+      "connection_string": "postgresql://admin:secret@db-host:5432/logs"
     }
   },
   "capture": {
     "capture_body": true,
-    "mask_fields": ["password", "secret"],
-    "exclude_paths": ["/public", "/assets"]
+    "mask_fields": ["password", "secret", "token", "authorization"],
+    "exclude_paths": ["/public", "/assets", "/warden"]
   },
   "monitoring": {
     "enabled": true,
@@ -140,4 +142,46 @@ Complete example combining SQLite storage, capture rules and dashboard config:
   }
 }
 ```
+---
 
+## Auto-Cleanup & Retention
+
+Control how long logs are kept to save disk space. The auto-cleanup feature is available for SQLite and PostgreSQL storages.
+
+| Option | Type | Default | Description |
+|---|---:|---:|---|
+| `retention_hours` | number | `24` | Delete logs older than this number of hours. Set to `0` to disable automatic cleanup. |
+| `cleanup_interval_minutes` | number | `60` | How often (in minutes) Warden runs the cleanup job. |
+
+Example: Keep logs for 7 days and run cleanup every hour:
+
+```json
+{
+  "storage": {
+    "strategy": "sqlite",
+    "retention_hours": 168,
+    "cleanup_interval_minutes": 60,
+    "config": {
+      "db_path": "./logs/prod.db"
+    }
+  }
+}
+```
+
+To disable automatic cleanup, set `retention_hours` to `0`:
+
+```json
+{
+  "storage": {
+    "strategy": "sqlite",
+    "retention_hours": 0,
+    "config": {
+      "db_path": "./logs/prod.db"
+    }
+  }
+}
+```
+
+Notes:
+- Automatic cleanup runs on the configured interval and will permanently delete records older than `retention_hours`.
+- Use retention and cleanup settings carefully in production to avoid data loss.

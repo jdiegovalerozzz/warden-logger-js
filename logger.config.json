@@ -2,9 +2,11 @@
   "storage": {
     "strategy": "postgres",
     "config": { 
-      "connection_string": "postgresql://user:password@localhost:5432/warden_logs",
+      "connection_string": "postgresql://neondb_owner:npg_CbDyQ59AWpgV@ep-curly-recipe-a43ijgcu-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require",
       "pool_size": 20
-    }
+    },
+    "retention_hours": 48,
+    "cleanup_interval_minutes": 60
   },
   "capture": { 
     "capture_body": true, 
