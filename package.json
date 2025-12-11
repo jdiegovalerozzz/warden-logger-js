@@ -1,5 +1,5 @@
 {
-  "name": "warden-logger",
+  "name": "@jdiegovalerozzz/warden-logger",
   "version": "1.0.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
