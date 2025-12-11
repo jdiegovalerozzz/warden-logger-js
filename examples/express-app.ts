@@ -1,48 +1,41 @@
 import express from 'express';
-import { Warden } from '../src/index'; // Importamos desde el código fuente
+import { Warden } from '../src/index'; // Importing from the source code
 
 const app = express();
 const port = 3000;
 
-// Middleware para parsear JSON (Necesario para que Warden capture el body)
+// JSON body parser middleware (required for Warden to capture the body)
 app.use(express.json());
 
-// 1. Inicializar Warden
-// Buscará automáticamente el archivo logger.config.json en la raíz
+// 1. Initialize Warden
+// It will automatically look for `logger.config.json` in the project root
 const warden = new Warden();
 
-// 2. Conectar el Middleware (Captura tráfico)
+// 2. Attach the middleware (captures traffic)
 app.use(warden.middleware());
 
-// 3. Conectar el Dashboard (Visualización)
-// Protegido por usuario y contraseña si está configurado en el JSON
+// 3. Mount the dashboard (UI)
+// Protected by username/password if configured in the JSON
 app.use('/warden', warden.router());
 
-// --- Tus Rutas ---
+// --- Your routes ---
 
 app.get('/', (req, res) => {
-  // CORRECCIÓN: Usamos .info() en vez de .logInfo()
-  warden.info('Visita a la home', { ip: req.ip });
-  res.send('<h1>¡Hola! Warden está activo 🛡️</h1><a href="/warden">Ir al Dashboard</a>');
+  warden.info('Home visited', { ip: req.ip });
+  res.send('<h1>Hello! Warden is active 🛡️</h1><a href="/warden">Go to Dashboard</a>');
 });
 
-app.get('/api/data', (req, res) => {
-  warden.info('Datos recibidos', req.body);
-  res.json({ status: 'ok', received: req.body });
-  res.status(200).json({ error: 'olaaaa' });
-});
 
 app.get('/error', (req, res) => {
   try {
     throw new Error('Error de prueba simulado');
   } catch (err) {
-    // CORRECCIÓN: Usamos .error() en vez de .logError()
-    warden.error('Fallo intencional', err);
-    res.status(500).json({ error: 'Algo salió mal' });
+    warden.error('Intentional failure', err);
+    res.status(500).json({ error: 'Something went wrong' });
   }
 });
 
 app.listen(port, () => {
-  console.log(`🚀 Ejemplo corriendo en http://localhost:${port}`);
-  console.log(`📊 Dashboard en http://localhost:${port}/warden`);
+  console.log(`🚀 Example running at http://localhost:${port}`);
+  console.log(`📊 Dashboard available at http://localhost:${port}/warden`);
 });

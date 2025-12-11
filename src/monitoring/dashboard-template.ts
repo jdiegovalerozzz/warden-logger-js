@@ -1,6 +1,6 @@
 export const getDashboardHtml = () => `
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,6 +9,8 @@ export const getDashboardHtml = () => `
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
       .json-pre { white-space: pre-wrap; word-wrap: break-word; font-size: 0.75rem; }
+      .fade-enter-active, .fade-leave-active { transition: opacity 0.5s; }
+      .fade-enter-from, .fade-leave-to { opacity: 0; }
     </style>
 </head>
 <body class="bg-gray-100 text-gray-800 font-sans">
@@ -16,16 +18,24 @@ export const getDashboardHtml = () => `
         
         <header class="bg-slate-900 text-white p-4 shadow-lg sticky top-0 z-10">
             <div class="container mx-auto flex justify-between items-center">
-                <h1 class="text-xl font-bold flex items-center gap-2">
-                    🛡️ Warden <span class="text-xs bg-slate-700 px-2 py-1 rounded text-gray-300">Logger</span>
-                </h1>
-                <div class="flex gap-3">
-                     <label class="flex items-center space-x-2 text-sm select-none cursor-pointer">
-                        <input type="checkbox" v-model="autoRefresh" class="form-checkbox h-4 w-4 text-blue-600 rounded focus:ring-0">
-                        <span>Auto-Refresh</span>
+                <div class="flex flex-col">
+                    <h1 class="text-xl font-bold flex items-center gap-2">
+                        Warden <span class="text-xs bg-slate-700 px-2 py-1 rounded text-gray-300">Logger</span>
+                    </h1>
+                    <span v-if="lastUpdated" class="text-[10px] text-gray-400 font-mono mt-1">
+                        Last updated: {{ lastUpdated }}
+                    </span>
+                </div>
+
+                <div class="flex gap-3 items-center">
+                     <label class="flex items-center space-x-2 text-sm select-none cursor-pointer bg-slate-800 px-3 py-1.5 rounded hover:bg-slate-700 transition">
+                        <input type="checkbox" v-model="autoRefresh" class="form-checkbox h-4 w-4 text-blue-500 rounded focus:ring-0 cursor-pointer">
+                        <span :class="autoRefresh ? 'text-blue-300 font-bold' : 'text-gray-400'">Auto-Refresh</span>
+                        <span v-if="autoRefresh" class="animate-spin h-3 w-3 border-2 border-blue-500 border-t-transparent rounded-full ml-1"></span>
                     </label>
-                    <button @click="fetchData" class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded text-sm font-bold transition">
-                        🔄 Actualizar
+                    
+                    <button @click="fetchData" class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded text-sm font-bold transition flex items-center gap-2">
+                        Refresh
                     </button>
                 </div>
             </div>
@@ -35,30 +45,30 @@ export const getDashboardHtml = () => `
             
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4" v-if="metrics">
                 <div class="bg-white p-4 rounded shadow border-l-4 border-blue-500">
-                    <div class="text-gray-500 text-xs uppercase font-bold">Peticiones Totales</div>
+                    <div class="text-gray-500 text-xs uppercase font-bold">Total Requests</div>
                     <div class="text-2xl font-bold">{{ metrics.total_requests }}</div>
                 </div>
                 <div class="bg-white p-4 rounded shadow border-l-4 border-green-500">
-                    <div class="text-gray-500 text-xs uppercase font-bold">Latencia Promedio</div>
+                    <div class="text-gray-500 text-xs uppercase font-bold">Avg Latency</div>
                     <div class="text-2xl font-bold">{{ metrics.average_latency }}ms</div>
                 </div>
                 <div class="bg-white p-4 rounded shadow border-l-4 border-red-500">
-                    <div class="text-gray-500 text-xs uppercase font-bold">Tasa de Error</div>
+                    <div class="text-gray-500 text-xs uppercase font-bold">Error Rate</div>
                     <div class="text-2xl font-bold">{{ metrics.error_rate.toFixed(1) }}%</div>
                 </div>
                 <div class="bg-white p-4 rounded shadow border-l-4 border-purple-500">
-                    <div class="text-gray-500 text-xs uppercase font-bold">Carga</div>
+                    <div class="text-gray-500 text-xs uppercase font-bold">Throughput</div>
                     <div class="text-2xl font-bold">{{ metrics.requests_per_minute }} rpm</div>
                 </div>
             </div>
 
             <div class="bg-white rounded shadow overflow-hidden">
                 <div class="p-4 border-b bg-gray-50 flex justify-between items-center">
-                    <h2 class="font-bold text-gray-700">Traza de Actividad</h2>
+                    <h2 class="font-bold text-gray-700">Activity Trace</h2>
                     <div class="flex gap-2">
                          <select v-model="filterLevel" @change="fetchData" class="border rounded px-2 py-1 text-sm text-gray-700 focus:outline-none focus:border-blue-500">
-                            <option value="">Todos</option>
-                            <option value="error">Solo Errores</option>
+                            <option value="">All</option>
+                            <option value="error">Errors Only</option>
                         </select>
                     </div>
                 </div>
@@ -67,12 +77,12 @@ export const getDashboardHtml = () => `
                     <table class="w-full text-sm text-left">
                         <thead class="bg-gray-100 text-gray-600 uppercase text-xs">
                             <tr>
-                                <th class="p-3">Método</th>
-                                <th class="p-3">Ruta / Mensaje</th>
-                                <th class="p-3">Estado</th>
-                                <th class="p-3">Latencia</th>
-                                <th class="p-3">Hora</th>
-                                <th class="p-3 text-right">Acción</th>
+                                <th class="p-3">Method</th>
+                                <th class="p-3">Path / Message</th>
+                                <th class="p-3">Status</th>
+                                <th class="p-3">Latency</th>
+                                <th class="p-3">Time</th>
+                                <th class="p-3 text-right">Action</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y">
@@ -100,11 +110,11 @@ export const getDashboardHtml = () => `
                                 </td>
                                 <td class="p-3 text-gray-400 text-xs whitespace-nowrap">{{ new Date(log.timestamp).toLocaleTimeString() }}</td>
                                 <td class="p-3 text-right">
-                                    <button @click="selectedLog = log" class="text-blue-600 hover:text-blue-800 font-bold text-xs uppercase tracking-wide">Ver Detalle</button>
+                                    <button @click="selectedLog = log" class="text-blue-600 hover:text-blue-800 font-bold text-xs uppercase tracking-wide">View Details</button>
                                 </td>
                             </tr>
                             <tr v-if="logs.length === 0">
-                                <td colspan="6" class="p-8 text-center text-gray-400 italic">No hay actividad reciente.</td>
+                                <td colspan="6" class="p-8 text-center text-gray-400 italic">No recent activity.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -124,7 +134,7 @@ export const getDashboardHtml = () => `
                             {{ selectedLog.status_code }}
                         </span>
                         <h3 class="font-bold text-lg text-gray-700">
-                             {{ selectedLog.method === 'MANUAL' ? 'Log Manual' : 'Detalle HTTP' }}
+                             {{ selectedLog.method === 'MANUAL' ? 'Manual Log' : 'HTTP Detail' }}
                         </h3>
                     </div>
                     <button @click="selectedLog = null" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
@@ -133,40 +143,39 @@ export const getDashboardHtml = () => `
                 <div class="p-6 space-y-6">
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm bg-gray-50 p-4 rounded-lg border border-gray-100">
                         <div class="col-span-2 md:col-span-1">
-                            <span class="text-gray-400 text-xs uppercase font-bold block mb-1">Hora</span> 
+                            <span class="text-gray-400 text-xs uppercase font-bold block mb-1">Time</span> 
                             <span class="font-mono text-gray-700">{{ new Date(selectedLog.timestamp).toLocaleString() }}</span>
                         </div>
                         <div class="col-span-2 md:col-span-3">
-                            <span class="text-gray-400 text-xs uppercase font-bold block mb-1">ID Referencia</span> 
+                            <span class="text-gray-400 text-xs uppercase font-bold block mb-1">Reference ID</span> 
                             <span class="font-mono text-gray-600 select-all">{{ selectedLog.id }}</span>
                         </div>
                         
                         <div v-if="selectedLog.client_ip">
-                            <span class="text-gray-400 text-xs uppercase font-bold block mb-1">IP Cliente</span> 
+                            <span class="text-gray-400 text-xs uppercase font-bold block mb-1">Client IP</span> 
                             {{ selectedLog.client_ip }}
                         </div>
-                         
                     </div>
 
                     <div class="space-y-2">
                         <div class="flex justify-between items-end">
                             <div class="font-bold text-xs text-gray-500 uppercase tracking-wider">
-                                {{ selectedLog.method === 'MANUAL' ? 'Metadata / Contexto' : 'Request Body' }}
+                                {{ selectedLog.method === 'MANUAL' ? 'Metadata / Context' : 'Request Body' }}
                             </div>
                         </div>
                         <div class="bg-slate-900 text-blue-200 p-4 rounded-lg shadow-inner overflow-auto max-h-60 font-mono text-xs border border-slate-700">
                             <pre v-if="selectedLog.request_body && Object.keys(selectedLog.request_body).length > 0">{{ JSON.stringify(selectedLog.request_body, null, 2) }}</pre>
-                            <span v-else class="text-slate-600 italic">// Sin contenido</span>
+                            <span v-else class="text-slate-600 italic">// No content</span>
                         </div>
                     </div>
 
                     <div v-if="selectedLog.response_body || selectedLog.error_message" class="space-y-2">
                         <div class="font-bold text-xs text-gray-500 uppercase tracking-wider">
-                            {{ selectedLog.method === 'MANUAL' ? 'Detalle del Error' : 'Response Body' }}
+                            {{ selectedLog.method === 'MANUAL' ? 'Error Details' : 'Response Body' }}
                         </div>
                         <div class="bg-slate-900 text-green-200 p-4 rounded-lg shadow-inner overflow-auto max-h-80 font-mono text-xs border border-slate-700">
                             <div v-if="selectedLog.error_message" class="text-red-400 mb-2 pb-2 border-b border-red-900 font-bold">
-                                ⚠️ {{ selectedLog.error_message }}
+                                {{ selectedLog.error_message }}
                             </div>
                             <pre v-if="selectedLog.response_body">{{ JSON.stringify(selectedLog.response_body, null, 2) }}</pre>
                         </div>
@@ -182,7 +191,7 @@ export const getDashboardHtml = () => `
     </div>
 
     <script>
-        const { createApp, ref, onMounted } = Vue;
+        const { createApp, ref, onMounted, watch } = Vue;
 
         createApp({
             setup() {
@@ -191,8 +200,7 @@ export const getDashboardHtml = () => `
                 const selectedLog = ref(null);
                 const filterLevel = ref("");
                 const autoRefresh = ref(false);
-
-                // --- ESTILOS ---
+                const lastUpdated = ref("");
 
                 const methodClass = (m) => ({
                     'GET': 'text-blue-700 border-blue-200 bg-blue-50',
@@ -204,14 +212,13 @@ export const getDashboardHtml = () => `
 
                 const statusClass = (s) => s >= 500 ? 'bg-red-100 text-red-800' : s >= 400 ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800';
 
-                // CAMBIO 3: Asignamos color verde si es 'http' (que ahora se verá como Success)
                 const levelClass = (l) => {
                     const map = {
                         'error': 'bg-red-600 text-white',
                         'warn': 'bg-yellow-500 text-white',
                         'info': 'bg-blue-500 text-white',
                         'debug': 'bg-gray-500 text-white',
-                        'http': 'bg-green-600 text-white' // Verde para Success/HTTP
+                        'http': 'bg-green-600 text-white'
                     };
                     return map[l] || 'bg-gray-400 text-white';
                 };
@@ -225,15 +232,26 @@ export const getDashboardHtml = () => `
                         const resLogs = await fetch('./api/requests?limit=50' + errorParam);
                         const dataLogs = await resLogs.json();
                         logs.value = dataLogs.data;
+                        
+                        const now = new Date();
+                        lastUpdated.value = now.toLocaleTimeString();
                     } catch (e) { console.error(e); }
                 };
 
-                setInterval(() => { if(autoRefresh.value) fetchData(); }, 5000);
+                watch(autoRefresh, (newVal) => {
+                    if (newVal) {
+                        fetchData();
+                    }
+                });
+
+                setInterval(() => { 
+                    if(autoRefresh.value) fetchData(); 
+                }, 5000);
 
                 onMounted(() => fetchData());
 
                 return { 
-                    metrics, logs, selectedLog, filterLevel, autoRefresh,
+                    metrics, logs, selectedLog, filterLevel, autoRefresh, lastUpdated,
                     methodClass, statusClass, levelClass, fetchData 
                 };
             }

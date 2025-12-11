@@ -1,8 +1,9 @@
 {
   "storage": {
-    "strategy": "sqlite",
+    "strategy": "postgres",
     "config": { 
-        "db_path": "./logs/prod-logs.db" 
+      "connection_string": "postgresql://user:password@localhost:5432/logs_db",
+      "pool_size": 20
     }
   },
   "capture": { 

@@ -4,7 +4,7 @@ export const reconstructResponseBody = (chunks: Buffer[]): any => {
 
   try {
     const bodyBuffer = Buffer.concat(chunks);
-    const bodyStr = bodyBuffer.toString('utf8');
+    const bodyStr = bodyBuffer.toString("utf8");
 
     try {
       return JSON.parse(bodyStr);
@@ -12,7 +12,7 @@ export const reconstructResponseBody = (chunks: Buffer[]): any => {
       return bodyStr;
     }
   } catch (error) {
-    return '[Error decoding response body]';
+    return "[Error decoding response body]";
   }
 };
 
@@ -27,11 +27,11 @@ export const truncateBody = (body: any, maxKb: number = 50): any => {
       return {
         _truncated: true,
         message: `Body too large (> ${maxKb}KB). Truncated by Warden.`,
-        preview: str.substring(0, 100) + '...'
+        preview: str.substring(0, 100) + "...",
       };
     }
     return body;
   } catch (e) {
-    return '[Error processing body size]';
+    return "[Error processing body size]";
   }
 };

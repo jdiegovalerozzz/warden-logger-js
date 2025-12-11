@@ -1,25 +1,25 @@
-import Database from 'better-sqlite3';
-import path from 'path';
-import fs from 'fs';
-import { 
-  ILogStorage, 
-  LogEntry, 
-  LogFilter, 
-  PaginatedResult, 
-  DashboardMetrics 
-} from './interfaces';
+import Database from "better-sqlite3";
+import path from "path";
+import fs from "fs";
+import {
+  ILogStorage,
+  LogEntry,
+  LogFilter,
+  PaginatedResult,
+  DashboardMetrics,
+} from "./interfaces";
 
 export class SqliteStorage implements ILogStorage {
   private db: Database.Database | null = null;
   private dbPath: string;
 
   private buffer: LogEntry[] = [];
-  private readonly BATCH_SIZE = 50;   
-  private readonly FLUSH_INTERVAL = 2000; 
+  private readonly BATCH_SIZE = 50;
+  private readonly FLUSH_INTERVAL = 2000;
   private flushTimer: NodeJS.Timeout | null = null;
 
   constructor(config: { db_path?: string } = {}) {
-    const defaultPath = path.join(process.cwd(), 'logs', 'warden.db');
+    const defaultPath = path.join(process.cwd(), "logs", "warden.db");
     this.dbPath = config.db_path || defaultPath;
   }
 
@@ -28,8 +28,8 @@ export class SqliteStorage implements ILogStorage {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
     this.db = new Database(this.dbPath);
-    
-    this.db.pragma('journal_mode = WAL'); 
+
+    this.db.pragma("journal_mode = WAL");
     console.log(`[Warden] SQLite connected (WAL mode) at: ${this.dbPath}`);
 
     this.initSchema();
@@ -70,22 +70,25 @@ export class SqliteStorage implements ILogStorage {
       )
     `);
 
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_timestamp ON requests(timestamp DESC)`);
+    this.db.exec(
+      `CREATE INDEX IF NOT EXISTS idx_timestamp ON requests(timestamp DESC)`
+    );
     this.db.exec(`CREATE INDEX IF NOT EXISTS idx_method ON requests(method)`);
-    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_status ON requests(status_code)`);
+    this.db.exec(
+      `CREATE INDEX IF NOT EXISTS idx_status ON requests(status_code)`
+    );
     this.db.exec(`CREATE INDEX IF NOT EXISTS idx_level ON requests(level)`);
   }
 
   async disconnect(): Promise<void> {
     if (this.flushTimer) clearInterval(this.flushTimer);
-    await this.flush(); 
-    
+    await this.flush();
+
     if (this.db) {
       this.db.close();
       this.db = null;
     }
   }
-
 
   async saveLog(entry: LogEntry): Promise<void> {
     this.buffer.push(entry);
@@ -119,14 +122,14 @@ export class SqliteStorage implements ILogStorage {
           insert.run({
             id: entry.id,
             timestamp: entry.timestamp.toISOString(),
-            level: entry.level || 'http',
+            level: entry.level || "http",
             message: entry.message || null,
             method: entry.method,
             path: entry.path,
-            full_url: entry.full_url || '',
+            full_url: entry.full_url || "",
             status_code: entry.status_code || 0,
             latency_ms: entry.latency_ms || 0,
-            
+
             client_ip: entry.client_ip || null,
             user_agent: entry.user_agent || null,
             error_message: entry.error_message || null,
@@ -135,27 +138,29 @@ export class SqliteStorage implements ILogStorage {
             request_query: JSON.stringify(entry.query_params || {}),
             request_body: JSON.stringify(entry.request_body || {}),
             response_headers: JSON.stringify(entry.response_headers || {}),
-            response_body: JSON.stringify(entry.response_body || {})
+            response_body: JSON.stringify(entry.response_body || {}),
           });
         }
       });
 
       transaction(chunk);
-
     } catch (error) {
-      console.error('[Warden] Error flushing batch:', error);
+      console.error("[Warden] Error flushing batch:", error);
     }
   }
 
-
-  async getLogs(filter: LogFilter, limit: number = 50, cursor?: string): Promise<PaginatedResult<LogEntry>> {
-    if (!this.db) throw new Error('DB not initialized');
+  async getLogs(
+    filter: LogFilter,
+    limit: number = 50,
+    cursor?: string
+  ): Promise<PaginatedResult<LogEntry>> {
+    if (!this.db) throw new Error("DB not initialized");
 
     let query = "SELECT * FROM requests WHERE 1=1";
     const params: any[] = [];
 
     if (filter.method && filter.method.length > 0) {
-      query += ` AND method IN (${filter.method.map(() => '?').join(',')})`;
+      query += ` AND method IN (${filter.method.map(() => "?").join(",")})`;
       params.push(...filter.method);
     }
     if (filter.has_error) {
@@ -166,53 +171,77 @@ export class SqliteStorage implements ILogStorage {
       params.push(`%${filter.path}%`);
     }
 
-    const offset = cursor ? parseInt(Buffer.from(cursor, 'base64').toString('ascii')) : 0;
-    
+    const offset = cursor
+      ? parseInt(Buffer.from(cursor, "base64").toString("ascii"))
+      : 0;
+
     query += ` ORDER BY timestamp DESC LIMIT ? OFFSET ?`;
     params.push(limit, offset);
 
     const rows = this.db.prepare(query).all(...params) as any[];
 
-    const data = rows.map(row => ({
+    const data = rows.map((row) => ({
       ...row,
       timestamp: new Date(row.timestamp),
-      request_headers: JSON.parse(row.request_headers || '{}'),
-      query_params: JSON.parse(row.request_query || '{}'),
-      request_body: JSON.parse(row.request_body || 'null'),
-      response_headers: JSON.parse(row.response_headers || '{}'),
-      response_body: JSON.parse(row.response_body || 'null')
+      request_headers: JSON.parse(row.request_headers || "{}"),
+      query_params: JSON.parse(row.request_query || "{}"),
+      request_body: JSON.parse(row.request_body || "null"),
+      response_headers: JSON.parse(row.response_headers || "{}"),
+      response_body: JSON.parse(row.response_body || "null"),
     }));
 
     const hasMore = rows.length === limit;
-    const nextCursor = hasMore ? Buffer.from((offset + limit).toString()).toString('base64') : undefined;
+    const nextCursor = hasMore
+      ? Buffer.from((offset + limit).toString()).toString("base64")
+      : undefined;
 
-    const countRes = this.db.prepare('SELECT COUNT(*) as count FROM requests').get() as { count: number };
+    const countRes = this.db
+      .prepare("SELECT COUNT(*) as count FROM requests")
+      .get() as { count: number };
 
     return {
       data,
       pagination: {
         has_more: hasMore,
         next_cursor: nextCursor,
-        total_count: countRes.count
-      }
+        total_count: countRes.count,
+      },
     };
   }
 
   async getMetrics(timeRangeMinutes: number = 60): Promise<DashboardMetrics> {
-    if (!this.db) throw new Error('DB not initialized');
+    if (!this.db) throw new Error("DB not initialized");
 
-    const cutoff = new Date(Date.now() - timeRangeMinutes * 60 * 1000).toISOString();
+    const cutoff = new Date(
+      Date.now() - timeRangeMinutes * 60 * 1000
+    ).toISOString();
 
-    const totalReq = this.db.prepare('SELECT COUNT(*) as c, AVG(latency_ms) as l FROM requests WHERE timestamp > ?').get(cutoff) as any;
-    const errorReq = this.db.prepare('SELECT COUNT(*) as c FROM requests WHERE timestamp > ? AND status_code >= 400').get(cutoff) as any;
-    
-    const methods = this.db.prepare('SELECT method, COUNT(*) as c FROM requests WHERE timestamp > ? GROUP BY method').all(cutoff) as any[];
+    const totalReq = this.db
+      .prepare(
+        "SELECT COUNT(*) as c, AVG(latency_ms) as l FROM requests WHERE timestamp > ?"
+      )
+      .get(cutoff) as any;
+    const errorReq = this.db
+      .prepare(
+        "SELECT COUNT(*) as c FROM requests WHERE timestamp > ? AND status_code >= 400"
+      )
+      .get(cutoff) as any;
+
+    const methods = this.db
+      .prepare(
+        "SELECT method, COUNT(*) as c FROM requests WHERE timestamp > ? GROUP BY method"
+      )
+      .all(cutoff) as any[];
     const methodDist: Record<string, number> = {};
-    methods.forEach(m => methodDist[m.method] = m.c);
+    methods.forEach((m) => (methodDist[m.method] = m.c));
 
-    const statuses = this.db.prepare('SELECT status_code, COUNT(*) as c FROM requests WHERE timestamp > ? GROUP BY status_code').all(cutoff) as any[];
+    const statuses = this.db
+      .prepare(
+        "SELECT status_code, COUNT(*) as c FROM requests WHERE timestamp > ? GROUP BY status_code"
+      )
+      .all(cutoff) as any[];
     const statusDist: Record<string, number> = {};
-    statuses.forEach(s => statusDist[s.status_code] = s.c);
+    statuses.forEach((s) => (statusDist[s.status_code] = s.c));
 
     return {
       total_requests: totalReq.c || 0,
@@ -220,7 +249,7 @@ export class SqliteStorage implements ILogStorage {
       error_rate: totalReq.c ? (errorReq.c / totalReq.c) * 100 : 0,
       requests_per_minute: Math.round((totalReq.c || 0) / timeRangeMinutes),
       method_distribution: methodDist,
-      status_distribution: statusDist
+      status_distribution: statusDist,
     };
   }
 
@@ -229,11 +258,11 @@ export class SqliteStorage implements ILogStorage {
     try {
       const cutoffDate = new Date(Date.now() - retentionHours * 60 * 60 * 1000);
       const cutoffISO = cutoffDate.toISOString();
-      const stmt = this.db.prepare('DELETE FROM requests WHERE timestamp < ?');
+      const stmt = this.db.prepare("DELETE FROM requests WHERE timestamp < ?");
       const info = stmt.run(cutoffISO);
       return info.changes;
     } catch (error) {
-      console.error('[Warden] Cleanup failed:', error);
+      console.error("[Warden] Cleanup failed:", error);
       return 0;
     }
   }

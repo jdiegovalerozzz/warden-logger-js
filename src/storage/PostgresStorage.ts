@@ -1,15 +1,15 @@
-import { Pool } from 'pg';
-import { 
-  ILogStorage, 
-  LogEntry, 
-  LogFilter, 
-  PaginatedResult, 
-  DashboardMetrics 
-} from './interfaces';
+import { Pool } from "pg";
+import {
+  ILogStorage,
+  LogEntry,
+  LogFilter,
+  PaginatedResult,
+  DashboardMetrics,
+} from "./interfaces";
 
 export class PostgresStorage implements ILogStorage {
   private pool: Pool;
-  private tableName = 'warden_requests';
+  private tableName = "warden_requests";
 
   // --- BATCHING CONFIG ---
   private buffer: LogEntry[] = [];
@@ -17,7 +17,14 @@ export class PostgresStorage implements ILogStorage {
   private readonly FLUSH_INTERVAL = 2000;
   private flushTimer: NodeJS.Timeout | null = null;
 
-  constructor(config: { connection_string?: string; host?: string; user?: string; password?: string; database?: string; port?: number }) {
+  constructor(config: {
+    connection_string?: string;
+    host?: string;
+    user?: string;
+    password?: string;
+    database?: string;
+    port?: number;
+  }) {
     if (config.connection_string) {
       this.pool = new Pool({ connectionString: config.connection_string });
     } else {
@@ -34,8 +41,8 @@ export class PostgresStorage implements ILogStorage {
   async connect(): Promise<void> {
     try {
       const client = await this.pool.connect();
-      console.log('✅ [Warden] Connected to PostgreSQL');
-      
+      console.log("✅ [Warden] Connected to PostgreSQL");
+
       await client.query(`
         CREATE TABLE IF NOT EXISTS ${this.tableName} (
           id UUID PRIMARY KEY,
@@ -60,15 +67,23 @@ export class PostgresStorage implements ILogStorage {
       `);
 
       // Indexes
-      await client.query(`CREATE INDEX IF NOT EXISTS idx_warden_time ON ${this.tableName} (timestamp DESC);`);
-      await client.query(`CREATE INDEX IF NOT EXISTS idx_warden_method ON ${this.tableName} (method);`);
-      await client.query(`CREATE INDEX IF NOT EXISTS idx_warden_status ON ${this.tableName} (status_code);`);
-      await client.query(`CREATE INDEX IF NOT EXISTS idx_warden_level ON ${this.tableName} (level);`);
-      
+      await client.query(
+        `CREATE INDEX IF NOT EXISTS idx_warden_time ON ${this.tableName} (timestamp DESC);`
+      );
+      await client.query(
+        `CREATE INDEX IF NOT EXISTS idx_warden_method ON ${this.tableName} (method);`
+      );
+      await client.query(
+        `CREATE INDEX IF NOT EXISTS idx_warden_status ON ${this.tableName} (status_code);`
+      );
+      await client.query(
+        `CREATE INDEX IF NOT EXISTS idx_warden_level ON ${this.tableName} (level);`
+      );
+
       client.release();
       this.startBatchTimer();
     } catch (err) {
-      console.error('[Warden] Postgres Connection Failed:', err);
+      console.error("[Warden] Postgres Connection Failed:", err);
     }
   }
 
@@ -101,7 +116,7 @@ export class PostgresStorage implements ILogStorage {
     const client = await this.pool.connect();
 
     try {
-      await client.query('BEGIN');
+      await client.query("BEGIN");
 
       const queryText = `
         INSERT INTO ${this.tableName} (
@@ -119,28 +134,28 @@ export class PostgresStorage implements ILogStorage {
         await client.query(queryText, [
           entry.id,
           entry.timestamp,
-          entry.level || 'http',
+          entry.level || "http",
           entry.message || null,
           entry.method,
           entry.path,
-          entry.full_url || '',
+          entry.full_url || "",
           entry.status_code || 0,
           entry.latency_ms || 0,
           entry.client_ip || null,
           entry.user_agent || null,
-          entry.request_headers || {}, 
+          entry.request_headers || {},
           entry.query_params || {},
           entry.request_body || {},
           entry.response_headers || {},
           entry.response_body || {},
-          entry.error_message || null
+          entry.error_message || null,
         ]);
       }
 
-      await client.query('COMMIT');
+      await client.query("COMMIT");
     } catch (err) {
-      await client.query('ROLLBACK');
-      console.error('[Warden] PG Batch Error:', err);
+      await client.query("ROLLBACK");
+      console.error("[Warden] PG Batch Error:", err);
     } finally {
       client.release();
     }
@@ -148,7 +163,11 @@ export class PostgresStorage implements ILogStorage {
 
   // --- READ ---
 
-  async getLogs(filter: LogFilter, limit: number = 50, cursor?: string): Promise<PaginatedResult<LogEntry>> {
+  async getLogs(
+    filter: LogFilter,
+    limit: number = 50,
+    cursor?: string
+  ): Promise<PaginatedResult<LogEntry>> {
     let query = `SELECT * FROM ${this.tableName} WHERE 1=1`;
     const params: any[] = [];
     let paramIndex = 1;
@@ -163,35 +182,39 @@ export class PostgresStorage implements ILogStorage {
     if (filter.level) {
     }
 
-    const offset = cursor ? parseInt(Buffer.from(cursor, 'base64').toString('ascii')) : 0;
-    
+    const offset = cursor
+      ? parseInt(Buffer.from(cursor, "base64").toString("ascii"))
+      : 0;
+
     query += ` ORDER BY timestamp DESC LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
     params.push(limit, offset);
 
     const res = await this.pool.query(query, params);
-    
-    const data = res.rows.map(row => ({
+
+    const data = res.rows.map((row) => ({
       ...row,
-      query_params: row.request_query // Mapping
+      query_params: row.request_query, // Mapping
     }));
 
     const hasMore = res.rows.length === limit;
-    const nextCursor = hasMore ? Buffer.from((offset + limit).toString()).toString('base64') : undefined;
+    const nextCursor = hasMore
+      ? Buffer.from((offset + limit).toString()).toString("base64")
+      : undefined;
 
     return {
       data: data as any,
       pagination: {
         has_more: hasMore,
         next_cursor: nextCursor,
-        total_count: 0 
-      }
+        total_count: 0,
+      },
     };
   }
 
   async getMetrics(timeRangeMinutes: number = 60): Promise<DashboardMetrics> {
     const cutoffGeneral = new Date(Date.now() - timeRangeMinutes * 60 * 1000);
     const cutoff1min = new Date(Date.now() - 60 * 1000);
-    
+
     const qGeneral = `
       SELECT 
         COUNT(*) as total,
@@ -199,12 +222,12 @@ export class PostgresStorage implements ILogStorage {
         SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END) as errors
       FROM ${this.tableName} WHERE timestamp > $1
     `;
-    
+
     const qRpm = `SELECT COUNT(*) as rpm FROM ${this.tableName} WHERE timestamp > $1`;
 
     const [resGen, resRpm] = await Promise.all([
       this.pool.query(qGeneral, [cutoffGeneral]),
-      this.pool.query(qRpm, [cutoff1min])
+      this.pool.query(qRpm, [cutoff1min]),
     ]);
 
     const row = resGen.rows[0];
@@ -215,15 +238,18 @@ export class PostgresStorage implements ILogStorage {
       total_requests: total,
       average_latency: Math.round(row.latency),
       error_rate: total > 0 ? (parseInt(row.errors) / total) * 100 : 0,
-      requests_per_minute: rpm, 
-      method_distribution: {}, 
-      status_distribution: {}
+      requests_per_minute: rpm,
+      method_distribution: {},
+      status_distribution: {},
     };
   }
 
   async cleanup(retentionHours: number): Promise<number> {
     const cutoff = new Date(Date.now() - retentionHours * 60 * 60 * 1000);
-    const res = await this.pool.query(`DELETE FROM ${this.tableName} WHERE timestamp < $1`, [cutoff]);
+    const res = await this.pool.query(
+      `DELETE FROM ${this.tableName} WHERE timestamp < $1`,
+      [cutoff]
+    );
     return res.rowCount || 0;
   }
 }
