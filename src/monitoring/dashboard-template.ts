@@ -223,25 +223,42 @@ export const getDashboardHtml = () => `
                     return map[l] || 'bg-gray-400 text-white';
                 };
 
+                const getBaseUrl = () => {
+                    let path = window.location.pathname;
+                    return path.endsWith('/') ? path : path + '/';
+                };
+
                 const fetchData = async () => {
                     try {
-                        const resMetrics = await fetch('./api/metrics');
-                        metrics.value = await resMetrics.json();
+                        const baseUrl = getBaseUrl();
 
+                        // Fetch Metrics
+                        const resMetrics = await fetch(baseUrl + 'api/metrics');
+                        if (resMetrics.ok) {
+                            metrics.value = await resMetrics.json();
+                        } else {
+                            console.error("Error fetching metrics:", resMetrics.status);
+                        }
+
+                        // Fetch Logs
                         const errorParam = filterLevel.value === 'error' ? '&has_error=true' : '';
-                        const resLogs = await fetch('./api/requests?limit=50' + errorParam);
-                        const dataLogs = await resLogs.json();
-                        logs.value = dataLogs.data;
+                        const resLogs = await fetch(baseUrl + 'api/requests?limit=50' + errorParam);
                         
+                        if (resLogs.ok) {
+                             const dataLogs = await resLogs.json();
+                             logs.value = dataLogs.data;
+                        }
+
+                        // Update Clock
                         const now = new Date();
                         lastUpdated.value = now.toLocaleTimeString();
-                    } catch (e) { console.error(e); }
+                    } catch (e) { 
+                        console.error("Network error:", e); 
+                    }
                 };
 
                 watch(autoRefresh, (newVal) => {
-                    if (newVal) {
-                        fetchData();
-                    }
+                    if (newVal) fetchData();
                 });
 
                 setInterval(() => { 

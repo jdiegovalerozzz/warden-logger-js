@@ -4,7 +4,9 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "dependencies": {
+    "@fastify/express": "^4.0.2",
     "better-sqlite3": "^12.5.0",
+    "fastify": "^5.6.2",
     "pg": "^8.16.3",
     "ua-parser-js": "^2.0.6",
     "uuid": "^13.0.0",

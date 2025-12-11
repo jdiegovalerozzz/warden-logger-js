@@ -2,18 +2,21 @@
   "storage": {
     "strategy": "postgres",
     "config": { 
-      "connection_string": "postgresql://user:password@localhost:5432/logs_db",
+      "connection_string": "postgresql://user:password@localhost:5432/warden_logs",
       "pool_size": 20
     }
   },
   "capture": { 
-    "capture_body": true 
-    , "exclude_paths": [
+    "capture_body": true, 
+    "exclude_paths": [
+      "/warden",
       "/.well-known"
-    ]
+    ],
+    "mask_fields": ["password", "token", "secret", "credit_card"]
   },
   "monitoring": {
     "enabled": true,
+    "endpount": "/warden",
     "auth": {
       "enabled": true,
       "username": "admin",

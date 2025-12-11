@@ -13,6 +13,10 @@ export const sanitizeData = (
 ): any => {
   if (!data) return data;
 
+  if (data instanceof Date) {
+    return data;
+  }
+
   if (typeof data === "object" && data !== null) {
     if (Array.isArray(data)) {
       return data.map((item) => sanitizeData(item, sensitiveFields));

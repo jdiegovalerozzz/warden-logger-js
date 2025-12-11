@@ -41,7 +41,7 @@ export class PostgresStorage implements ILogStorage {
   async connect(): Promise<void> {
     try {
       const client = await this.pool.connect();
-      console.log("✅ [Warden] Connected to PostgreSQL");
+      console.log("[Warden] Connected to PostgreSQL");
 
       await client.query(`
         CREATE TABLE IF NOT EXISTS ${this.tableName} (
@@ -66,7 +66,6 @@ export class PostgresStorage implements ILogStorage {
         );
       `);
 
-      // Indexes
       await client.query(
         `CREATE INDEX IF NOT EXISTS idx_warden_time ON ${this.tableName} (timestamp DESC);`
       );
@@ -75,9 +74,6 @@ export class PostgresStorage implements ILogStorage {
       );
       await client.query(
         `CREATE INDEX IF NOT EXISTS idx_warden_status ON ${this.tableName} (status_code);`
-      );
-      await client.query(
-        `CREATE INDEX IF NOT EXISTS idx_warden_level ON ${this.tableName} (level);`
       );
 
       client.release();
@@ -97,6 +93,19 @@ export class PostgresStorage implements ILogStorage {
     if (this.flushTimer) clearInterval(this.flushTimer);
     await this.flush();
     await this.pool.end();
+  }
+
+  private ensureJson(data: any): any {
+    if (data === null || data === undefined) return {};
+    if (typeof data === "object") return data;
+    if (typeof data === "string") {
+      try {
+        return JSON.parse(data);
+      } catch (e) {
+        return { _raw_content: data };
+      }
+    }
+    return { value: data };
   }
 
   // --- WRITE (BATCHING) ---
@@ -140,14 +149,18 @@ export class PostgresStorage implements ILogStorage {
           entry.path,
           entry.full_url || "",
           entry.status_code || 0,
-          entry.latency_ms || 0,
+
+          Math.round(entry.latency_ms || 0),
+
           entry.client_ip || null,
           entry.user_agent || null,
-          entry.request_headers || {},
-          entry.query_params || {},
-          entry.request_body || {},
-          entry.response_headers || {},
-          entry.response_body || {},
+
+          this.ensureJson(entry.request_headers),
+          this.ensureJson(entry.query_params),
+          this.ensureJson(entry.request_body),
+          this.ensureJson(entry.response_headers),
+          this.ensureJson(entry.response_body),
+
           entry.error_message || null,
         ]);
       }
@@ -179,8 +192,6 @@ export class PostgresStorage implements ILogStorage {
     if (filter.has_error) {
       query += ` AND status_code >= 400`;
     }
-    if (filter.level) {
-    }
 
     const offset = cursor
       ? parseInt(Buffer.from(cursor, "base64").toString("ascii"))
@@ -191,10 +202,19 @@ export class PostgresStorage implements ILogStorage {
 
     const res = await this.pool.query(query, params);
 
-    const data = res.rows.map((row) => ({
-      ...row,
-      query_params: row.request_query, // Mapping
-    }));
+    const data = res.rows.map((row) => {
+      const unwrap = (obj: any) =>
+        obj && obj._raw_content ? obj._raw_content : obj;
+
+      return {
+        ...row,
+        query_params: unwrap(row.request_query),
+        request_headers: unwrap(row.request_headers),
+        request_body: unwrap(row.request_body),
+        response_headers: unwrap(row.response_headers),
+        response_body: unwrap(row.response_body),
+      };
+    });
 
     const hasMore = res.rows.length === limit;
     const nextCursor = hasMore

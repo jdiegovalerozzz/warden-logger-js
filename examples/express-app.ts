@@ -36,6 +36,6 @@ app.get('/error', (req, res) => {
 });
 
 app.listen(port, () => {
-  console.log(`🚀 Example running at http://localhost:${port}`);
-  console.log(`📊 Dashboard available at http://localhost:${port}/warden`);
+  console.log(`Example running at http://localhost:${port}`);
+  console.log(`Dashboard available at http://localhost:${port}/warden`);
 });
